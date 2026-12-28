@@ -6,6 +6,7 @@ import { prepareDatabase } from './database.ts';
 import { readPresenceMessage } from './presence.ts';
 import type { Environment } from './environment.ts';
 import type { Session } from './sessions.ts';
+import { wrapEvent } from './surprises.ts';
 
 /** Kept with each connection, because the object may sleep and forget everything else. */
 interface Screen {
@@ -85,7 +86,9 @@ export class PlannerObject extends DurableObject<Environment> {
   }
 
   #publish(event: PlannerEvent): void {
-    sendToAll(this.ctx.getWebSockets(), event);
+    for (const socket of this.ctx.getWebSockets()) {
+      sendToAll([socket], wrapEvent(event, readScreen(socket).person));
+    }
   }
 }
 

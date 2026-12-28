@@ -1,7 +1,8 @@
 import { Fragment, type ReactNode } from 'react';
+import { toTranslate } from '../canvas/useFreeDrag.ts';
 import type { Point, Viewport } from '../canvas/viewport.ts';
 import { SketchBox } from '../ui/SketchBox.tsx';
-import { toTranslate, useColumnDrag } from './useColumnDrag.ts';
+import { useColumnDrag } from './useColumnDrag.ts';
 import type { TileDrag } from './useTileDrag.ts';
 
 interface BoardColumnProps<Item extends { id: string }> {

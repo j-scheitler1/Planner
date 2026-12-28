@@ -14,11 +14,14 @@ import { formatCost, formatDuration, parseCostCents, parseDurationMinutes } from
 import { LinksField } from './LinksField.tsx';
 import { PlaceInColumn } from './PlaceInColumn.tsx';
 import { PhotoField } from './PhotoField.tsx';
+import { SurpriseField } from './SurpriseField.tsx';
 
 interface TileDetailsProps {
   tile: Tile;
   /** The other person, while they have the same tile open. */
   alsoOpenBy: Person | null;
+  /** Who is signed in. */
+  me: Person | null;
   board: BoardName;
   /** This year's tiles and activity types. */
   tiles: Tile[];
@@ -38,7 +41,7 @@ const TYPING = { isTyping: true };
 const NO_TYPE_COLUMN: Column = { key: 'no-type', title: 'No type yet', value: null, tiles: [] };
 
 export function TileDetails(props: TileDetailsProps) {
-  const { tile, alsoOpenBy, board, tiles, types, onChange, onDelete, onClose } = props;
+  const { tile, alsoOpenBy, me, board, tiles, types, onChange, onDelete, onClose } = props;
 
   const listColumns = (name: BoardName) => {
     const columns = buildColumns(name, tiles, types);
@@ -114,6 +117,8 @@ export function TileDetails(props: TileDetailsProps) {
           ))}
         </select>
       </label>
+
+      {me && <SurpriseField isSurprise={tile.surpriseBy !== null} me={me} onChange={onChange} />}
 
       <TextField
         label="Notes"

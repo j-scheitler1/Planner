@@ -48,6 +48,7 @@ export const TileCard = memo(function TileCard(props: TileCardProps) {
           {tile.notes && <Icon name="notes" />}
           {tile.links.length > 0 && <Icon name="link" />}
         </span>
+        {tile.surpriseBy && <span className="both-want">🎁 Your secret</span>}
         {tile.heartedByJosh && tile.heartedByAmelia && (
           <span className="both-want">♥ You both want this</span>
         )}

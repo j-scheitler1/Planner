@@ -36,6 +36,10 @@ export const PEOPLE = [
 
 export type Person = (typeof PEOPLE)[number]['id'];
 
+export function otherPerson(person: Person): Person {
+  return person === 'josh' ? 'amelia' : 'josh';
+}
+
 /** Hearts are one field per person, so that both can heart a tile at the same moment. */
 export const HEART_FIELDS = { josh: 'heartedByJosh', amelia: 'heartedByAmelia' } as const;
 
@@ -80,6 +84,8 @@ export interface Tile extends BaseRecord {
   person: Person | null;
   heartedByJosh: boolean;
   heartedByAmelia: boolean;
+  /** Who keeps this tile a secret from the other person, or null when both can see it. */
+  surpriseBy: Person | null;
   links: string[];
   photoId: string | null;
   costCents: number | null;
@@ -125,12 +131,36 @@ export interface ColumnPlace extends BaseRecord {
   y: number;
 }
 
+export const STICKER_NAMES = [
+  'heart',
+  'star',
+  'sun',
+  'flower',
+  'smiley',
+  'plane',
+  'tent',
+  'camera',
+  'coffee',
+  'cake',
+] as const;
+
+export type StickerName = (typeof STICKER_NAMES)[number];
+
+/** A doodle on one page, placed by its center in board coordinates. */
+export interface Sticker extends BaseRecord {
+  page: PageName;
+  name: StickerName;
+  x: number;
+  y: number;
+}
+
 export interface Collections {
   tiles: Tile;
   activityTypes: ActivityType;
   goalColumns: GoalColumn;
   goals: Goal;
   columnPlaces: ColumnPlace;
+  stickers: Sticker;
 }
 
 export type CollectionName = keyof Collections;
@@ -147,6 +177,7 @@ export const COLLECTION_NAMES: readonly CollectionName[] = [
   'goalColumns',
   'goals',
   'columnPlaces',
+  'stickers',
 ];
 
 export interface PlannerSnapshot {
@@ -156,6 +187,7 @@ export interface PlannerSnapshot {
   goalColumns: GoalColumn[];
   goals: Goal[];
   columnPlaces: ColumnPlace[];
+  stickers: Sticker[];
 }
 
 /** What a signed-in screen loads. */
@@ -170,6 +202,35 @@ export type PlannerEvent =
 
 export function isUnfinished(tile: Tile): boolean {
   return !FINISHED_STATUSES.includes(tile.status);
+}
+
+/** Whether a tile is a surprise for this person, who then only gets to see that it exists. */
+export function isHiddenFrom({ surpriseBy }: Tile, person: Person | null): boolean {
+  return surpriseBy !== null && surpriseBy !== person;
+}
+
+export type NewsKind =
+  'added' | 'surprised' | 'revealed' | 'hearted' | 'completed' | 'moved' | 'edited' | 'deleted';
+
+/** The collections worth telling the other person about. */
+export const NEWS_COLLECTIONS = ['tiles', 'goals', 'stickers'] as const;
+
+export type NewsCollection = (typeof NEWS_COLLECTIONS)[number];
+
+/** Something the other person did while the reader was away. */
+export interface NewsItem {
+  kind: NewsKind;
+  collection: NewsCollection;
+  id: string;
+  year: number;
+  /** Null for stickers, which have no title. */
+  title: string | null;
+}
+
+export interface NewsResponse {
+  items: NewsItem[];
+  /** Marks this news as read when sent back. 0 when there is none. */
+  through: number;
 }
 
 /** Where someone is pointing, in board coordinates so that it fits any zoom and window size. */

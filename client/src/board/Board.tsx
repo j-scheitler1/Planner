@@ -1,5 +1,11 @@
 import { useCallback } from 'react';
-import type { ActivityType, Changes, Person, Tile } from '../../../shared/planner.ts';
+import {
+  isHiddenFrom,
+  type ActivityType,
+  type Changes,
+  type Person,
+  type Tile,
+} from '../../../shared/planner.ts';
 import { MAX_COLUMN_NAME_LENGTH, MAX_TITLE_LENGTH } from '../../../shared/validation.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 import type { HistoryEntry } from '../data/history.ts';
@@ -22,6 +28,7 @@ import {
   type Column,
 } from './boards.ts';
 import { EditableHeading } from './EditableHeading.tsx';
+import { SurpriseCard } from './SurpriseCard.tsx';
 import { TileCard } from './TileCard.tsx';
 import type { ColumnPlaces } from './columnPlaces.ts';
 import { useTileDrag, type DropTarget } from './useTileDrag.ts';
@@ -139,28 +146,54 @@ export function Board(props: BoardProps) {
           heading={renderHeading(column)}
           note={describeTotal(column)}
           items={column.tiles}
-          renderItem={(tile, isDragged) => (
-            <TileCard
-              tile={tile}
-              summary={summarize(tile)}
-              isDragged={isDragged}
-              openBy={partnerOpen?.id === tile.id ? partnerOpen.person : null}
-              me={me}
-              onOpen={onOpenTile}
-              onChange={changeTile}
-              onDragStart={startDrag}
-            />
-          )}
+          renderItem={(tile, isDragged) => {
+            const openBy = partnerOpen?.id === tile.id ? partnerOpen.person : null;
+            return tile.surpriseBy && isHiddenFrom(tile, me) ? (
+              <SurpriseCard
+                tile={tile}
+                planner={tile.surpriseBy}
+                when={monthName(tile.month)}
+                openBy={openBy}
+              />
+            ) : (
+              <TileCard
+                tile={tile}
+                summary={summarize(tile)}
+                isDragged={isDragged}
+                openBy={openBy}
+                me={me}
+                onOpen={onOpenTile}
+                onChange={changeTile}
+                onDragStart={startDrag}
+              />
+            );
+          }}
           drag={drag}
           composer={
-            <Composer
-              label={`Add a tile to ${column.title}`}
-              placeholder="What do you want to do?"
-              maxLength={MAX_TITLE_LENGTH}
-              onAdd={(title) =>
-                store.create('tiles', newTile(title, year, board, column, tiles, me))
-              }
-            />
+            <div className="composers">
+              <Composer
+                label={`Add a tile to ${column.title}`}
+                placeholder="What do you want to do?"
+                maxLength={MAX_TITLE_LENGTH}
+                onAdd={(title) =>
+                  store.create('tiles', newTile(title, year, board, column, tiles, me))
+                }
+              />
+              {/* Secret from the first letter: a normal tile shows up for both right away. */}
+              <Composer
+                label={`Add a surprise to ${column.title}`}
+                caption="Surprise"
+                icon="gift"
+                placeholder="What’s the surprise?"
+                maxLength={MAX_TITLE_LENGTH}
+                onAdd={(title) =>
+                  store.create('tiles', {
+                    ...newTile(title, year, board, column, tiles, me),
+                    surpriseBy: me,
+                  })
+                }
+              />
+            </div>
           }
         />
       ))}

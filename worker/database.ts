@@ -25,6 +25,7 @@ const SCHEMA = `
     person TEXT,
     heartedByJosh INTEGER NOT NULL DEFAULT 0,
     heartedByAmelia INTEGER NOT NULL DEFAULT 0,
+    surpriseBy TEXT,
     links TEXT NOT NULL,
     photoId TEXT,
     costCents INTEGER,
@@ -68,6 +69,27 @@ const SCHEMA = `
     y REAL NOT NULL
   ) STRICT;
 
+  CREATE TABLE IF NOT EXISTS stickers (
+    id TEXT PRIMARY KEY,
+    year INTEGER NOT NULL REFERENCES years (year),
+    version INTEGER NOT NULL,
+    deleted INTEGER NOT NULL,
+    page TEXT NOT NULL,
+    name TEXT NOT NULL,
+    x REAL NOT NULL,
+    y REAL NOT NULL
+  ) STRICT;
+
+  -- AUTOINCREMENT never reuses an id, so marking news as read can't hit later news.
+  CREATE TABLE IF NOT EXISTS news (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    reader TEXT NOT NULL,
+    collection TEXT NOT NULL,
+    recordId TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    UNIQUE (reader, recordId, kind)
+  ) STRICT;
+
   CREATE TABLE IF NOT EXISTS changeCounter (
     id INTEGER PRIMARY KEY CHECK (id = 1),
     value INTEGER NOT NULL
@@ -94,6 +116,7 @@ const FIELDS_ADDED_LATER = [
   { table: 'tiles', name: 'durationMinutes', type: 'INTEGER' },
   { table: 'tiles', name: 'heartedByJosh', type: 'INTEGER NOT NULL DEFAULT 0' },
   { table: 'tiles', name: 'heartedByAmelia', type: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'tiles', name: 'surpriseBy', type: 'TEXT' },
   { table: 'goals', name: 'columnId', type: 'TEXT REFERENCES goalColumns (id)' },
 ];
 

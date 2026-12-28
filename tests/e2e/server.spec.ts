@@ -13,10 +13,11 @@ import { expect, test } from './test.ts';
 async function signIn(
   { request }: PlaywrightWorkerArgs['playwright'],
   baseURL: string,
+  email = EMAILS[0],
 ): Promise<APIRequestContext> {
   const client = await request.newContext({ baseURL });
   const response = await client.post('/api/session', {
-    data: { email: EMAILS[0], password: PASSWORD },
+    data: { email, password: PASSWORD },
   });
   expect(response.status()).toBe(204);
   return client;
@@ -30,6 +31,8 @@ test('nothing can be seen or changed without signing in', async ({ request }) =>
   const attempts = await Promise.all([
     request.get('/api/planner'),
     request.get('/api/events'),
+    request.get('/api/news'),
+    request.post('/api/news/read', { data: { through: null } }),
     request.get(`/api/photos/${crypto.randomUUID()}`),
     request.post('/api/photos', { data: 'x' }),
     request.post('/api/tiles', { data: makeNewTile() }),

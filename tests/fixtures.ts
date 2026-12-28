@@ -13,6 +13,7 @@ export function makeNewTile(changes: Partial<Tile> = {}): NewRecord<'tiles'> {
     person: null,
     heartedByJosh: false,
     heartedByAmelia: false,
+    surpriseBy: null,
     links: [],
     photoId: null,
     costCents: null,

@@ -11,7 +11,7 @@ import { RequestError } from './requestError.ts';
 
 const BOOLEAN_FIELDS = ['deleted', 'done', 'heartedByJosh', 'heartedByAmelia'];
 /** Lets a screen that was opened before these fields existed keep adding tiles. */
-const LATER_TILE_FIELDS = { heartedByJosh: false, heartedByAmelia: false };
+const LATER_TILE_FIELDS = { heartedByJosh: false, heartedByAmelia: false, surpriseBy: null };
 const JSON_FIELDS = ['links'];
 /** Fields that point to another record, and the collection it is in. */
 const REFERENCE_FIELDS = { activityTypeId: 'activityTypes', columnId: 'goalColumns' } as const;
@@ -29,6 +29,7 @@ export function readSnapshot(db: Database): PlannerSnapshot {
     goalColumns: readAll(db, 'goalColumns'),
     goals: readAll(db, 'goals'),
     columnPlaces: readAll(db, 'columnPlaces'),
+    stickers: readAll(db, 'stickers'),
   };
 }
 

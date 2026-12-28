@@ -3,17 +3,22 @@ import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import {
   COLLECTION_NAMES,
+  NEWS_COLLECTIONS,
   type CollectionName,
+  type Person,
   type PlannerEvent,
+  type PlannerRecord,
   type PlannerResponse,
 } from '../shared/planner.ts';
 import { isUuid } from '../shared/validation.ts';
 import type { Database } from './database.ts';
 import type { Environment } from './environment.ts';
+import { addNews, markNewsRead, readNews } from './news.ts';
 import { readPhoto, savePhoto } from './photos.ts';
-import { createRecord, readSnapshot, updateRecord } from './records.ts';
+import { createRecord, findRecord, readSnapshot, updateRecord } from './records.ts';
 import { RequestError } from './requestError.ts';
 import { endSession, findSession, SESSION_LENGTH_MS, signIn, type Session } from './sessions.ts';
+import { requireOwnSurprise, wrapSnapshot, wrapSurprise } from './surprises.ts';
 import { startNextYear } from './years.ts';
 
 const SESSION_COOKIE = 'planner_session';
@@ -74,7 +79,8 @@ export function createApi({ db, env, openChangeFeed, closeChangeFeeds, publish }
   });
 
   api.get('/planner', (context) => {
-    const planner: PlannerResponse = { ...readSnapshot(db), me: context.var.session.person };
+    const me = context.var.session.person;
+    const planner: PlannerResponse = { ...wrapSnapshot(readSnapshot(db), me), me };
     return context.json(planner, 200, { 'Cache-Control': 'no-store' });
   });
 
@@ -84,6 +90,31 @@ export function createApi({ db, env, openChangeFeed, closeChangeFeeds, publish }
     }
     return openChangeFeed(context.var.session);
   });
+
+  api.get('/news', (context) =>
+    context.json(readNews(db, context.var.session.person), 200, { 'Cache-Control': 'no-store' }),
+  );
+
+  api.post('/news/read', async (context) => {
+    const { through } = await readJson(context);
+    if (through !== null && !Number.isInteger(through)) {
+      throw new RequestError(400, 'Say up to where the news was read.');
+    }
+    markNewsRead(db, context.var.session.person, through as number | null);
+    return context.body(null, 204);
+  });
+
+  /** Tells the open screens, and keeps the change as news for a person who is away. */
+  const announce = (
+    collection: CollectionName,
+    before: PlannerRecord | undefined,
+    after: PlannerRecord,
+    author: Person,
+  ) => {
+    publish({ type: 'record', collection, record: after });
+    const newsCollection = NEWS_COLLECTIONS.find((name) => name === collection);
+    if (newsCollection) addNews(db, { collection: newsCollection, before, after, author });
+  };
 
   api.post('/years', async (context) => {
     const { year, carriedTileIds } = await readJson(context);
@@ -104,16 +135,24 @@ export function createApi({ db, env, openChangeFeed, closeChangeFeeds, publish }
 
   api.post('/:collection', async (context) => {
     const collection = requireCollection(context.req.param('collection'));
-    const record = createRecord(db, collection, await readJson(context));
-    publish({ type: 'record', collection, record });
-    return context.json(record, 201);
+    const input = await readJson(context);
+    const { person } = context.var.session;
+    requireOwnSurprise(undefined, input, person);
+    const isRepeated = isUuid(input.id) && findRecord(db, collection, input.id) !== undefined;
+    const record = createRecord(db, collection, input);
+    if (!isRepeated) announce(collection, undefined, record, person);
+    return context.json(wrapSurprise(record, person), 201);
   });
 
   api.patch('/:collection/:id', async (context) => {
     const collection = requireCollection(context.req.param('collection'));
     const changes = await readJson(context);
-    const record = updateRecord(db, collection, context.req.param('id'), changes);
-    publish({ type: 'record', collection, record });
+    const id = context.req.param('id');
+    const { person } = context.var.session;
+    const before = findRecord(db, collection, id);
+    requireOwnSurprise(before, changes, person);
+    const record = updateRecord(db, collection, id, changes);
+    announce(collection, before, record, person);
     return context.json(record);
   });
 

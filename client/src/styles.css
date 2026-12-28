@@ -901,6 +901,196 @@ a {
   text-align: center;
 }
 
+/* Surprises */
+
+.composers {
+  display: flex;
+  gap: 8px;
+}
+
+/* The text box gets the whole width. */
+.composers:has(input) .composer-button {
+  display: none;
+}
+
+.surprise-card {
+  padding: 14px 13px 14px 20px;
+}
+
+.surprise-gift {
+  float: right;
+  font-size: 30px;
+  line-height: 1.2;
+}
+
+.surprise-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+}
+
+.surprise-field p {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+/* Search */
+
+.search-form {
+  margin-right: 44px;
+}
+
+.search-form input {
+  width: 100%;
+}
+
+.search-results {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.search-results button {
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: none;
+  text-align: left;
+}
+
+.search-results button:hover {
+  background: var(--accent-soft);
+}
+
+/* While you were away */
+
+.news {
+  position: fixed;
+  top: 74px;
+  right: 14px;
+  z-index: 5;
+  width: 320px;
+  max-height: 50vh;
+  overflow: auto;
+  padding: 14px 16px;
+  border-top: 6px solid var(--person);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.news > .icon-button {
+  float: right;
+  margin: -6px -8px 0 0;
+}
+
+.news h2 {
+  margin-bottom: 4px;
+  font-size: 24px;
+  line-height: 1.2;
+}
+
+.news ul {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+}
+
+.news .news-title {
+  margin: 0;
+  padding: 0;
+  text-align: left;
+}
+
+/* Stickers */
+
+.sticker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+}
+
+.sticker[data-moving] {
+  z-index: 2;
+}
+
+/* A sticker's place is its center. */
+.sticker-doodle {
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin: -36px 0 0 -36px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  cursor: grab;
+}
+
+.sticker[data-moving] .sticker-doodle {
+  cursor: grabbing;
+}
+
+.sticker-remove {
+  position: absolute;
+  top: -52px;
+  left: 20px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+/* The white edge makes it look cut out, and keeps it readable on any color. */
+.doodle {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  stroke: #1e1e1e;
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1px #fff)
+    drop-shadow(0 1px 1px rgb(0 0 0 / 30%));
+}
+
+.sticker-tray {
+  position: fixed;
+  inset: 74px 14px auto auto;
+  margin: 0;
+  padding: 10px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.sticker-tray:popover-open {
+  display: grid;
+  grid-template-columns: repeat(5, 52px);
+  gap: 6px;
+}
+
+.sticker-tray button {
+  height: 52px;
+  padding: 7px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+}
+
+.sticker-tray button:hover {
+  background: var(--accent-soft);
+}
+
 /* Fingers need bigger targets than a mouse does. */
 @media (pointer: coarse) {
   .icon-button {
@@ -966,6 +1156,16 @@ a {
   .toolbar-account {
     top: calc(var(--edge) + env(safe-area-inset-top));
     right: var(--edge);
+  }
+
+  .news,
+  .sticker-tray {
+    top: calc(66px + env(safe-area-inset-top));
+    right: var(--edge);
+  }
+
+  .news {
+    width: calc(100vw - 2 * var(--edge));
   }
 
   .toolbar-view {

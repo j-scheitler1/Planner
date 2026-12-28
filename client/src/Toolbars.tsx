@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { PAGE_NAMES, REACTIONS, type PageName, type ReactionId } from '../../shared/planner.ts';
 import type { Viewport } from './canvas/viewport.ts';
 import type { PlannerStore, PlannerView } from './data/plannerStore.ts';
+import { STICKER_TRAY_ID } from './stickers/StickerTray.tsx';
 import { IconButton } from './ui/IconButton.tsx';
 import { useTheme } from './ui/useTheme.ts';
 
@@ -107,16 +108,19 @@ export function ReactionToolbar({ onReact }: { onReact(reaction: ReactionId): vo
 
 interface AccountToolbarProps {
   view: PlannerView;
+  onSearch(): void;
   onSignOut(): void;
 }
 
-export function AccountToolbar({ view, onSignOut }: AccountToolbarProps) {
+export function AccountToolbar({ view, onSearch, onSignOut }: AccountToolbarProps) {
   const { theme, toggleTheme } = useTheme();
   return (
     <div className="toolbar toolbar-account" role="group" aria-label="Account">
       <span className="save-state" role="status">
         {describeConnection(view)}
       </span>
+      <IconButton icon="search" label="Search (or press /)" onClick={onSearch} />
+      <IconButton icon="sticker" label="Add a sticker" popoverTarget={STICKER_TRAY_ID} />
       <IconButton
         icon={theme === 'light' ? 'moon' : 'sun'}
         label={theme === 'light' ? 'Use dark mode' : 'Use light mode'}

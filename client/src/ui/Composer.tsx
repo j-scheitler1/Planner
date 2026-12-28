@@ -1,18 +1,20 @@
 import { useState } from 'react';
-import { Icon } from './icons.tsx';
+import { Icon, type IconName } from './icons.tsx';
 
 interface ComposerProps {
   /** What the button says, such as "Add a tile". */
   label: string;
   /** The visible words, when "Add" alone would be unclear. */
   caption?: string;
+  icon?: IconName;
   placeholder: string;
   maxLength: number;
   onAdd(text: string): void;
 }
 
 /** A button that becomes a text box. Enter adds an item and leaves the box ready for another. */
-export function Composer({ label, caption = 'Add', placeholder, maxLength, onAdd }: ComposerProps) {
+export function Composer(props: ComposerProps) {
+  const { label, caption = 'Add', icon = 'plus', placeholder, maxLength, onAdd } = props;
   const [text, setText] = useState<string | null>(null);
 
   if (text === null) {
@@ -23,7 +25,7 @@ export function Composer({ label, caption = 'Add', placeholder, maxLength, onAdd
         aria-label={label}
         onClick={() => setText('')}
       >
-        <Icon name="plus" /> {caption}
+        <Icon name={icon} /> {caption}
       </button>
     );
   }

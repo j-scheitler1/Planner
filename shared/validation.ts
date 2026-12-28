@@ -1,4 +1,4 @@
-import { PAGE_NAMES, PEOPLE, STATUSES, type CollectionName } from './planner.ts';
+import { PAGE_NAMES, PEOPLE, STATUSES, STICKER_NAMES, type CollectionName } from './planner.ts';
 
 export const MAX_TITLE_LENGTH = 200;
 export const MAX_COLUMN_NAME_LENGTH = 40;
@@ -6,8 +6,8 @@ const MAX_NOTES_LENGTH = 20_000;
 const MAX_LINKS = 50;
 const MAX_LINK_LENGTH = 2_000;
 const MAX_COLUMN_KEY_LENGTH = 40;
-/** Keeps a column from being lost far away from the rest of the board. */
-const MAX_COLUMN_SHIFT = 20_000;
+/** Keeps columns and stickers from being lost far away from the rest of the board. */
+const MAX_DISTANCE = 20_000;
 const MAX_COUNT = 1_000_000;
 const MAX_COST_CENTS = 1_000_000_000;
 const MAX_DURATION_MINUTES = 366 * 24 * 60;
@@ -54,12 +54,14 @@ const notes = check(
   `Notes are limited to ${MAX_NOTES_LENGTH.toLocaleString('en-US')} characters.`,
 );
 const position = check(Number.isFinite, 'Position must be a number.');
-const columnShift = check(
-  (value) => Number.isFinite(value) && Math.abs(value as number) <= MAX_COLUMN_SHIFT,
+const boardDistance = check(
+  (value) => Number.isFinite(value) && Math.abs(value as number) <= MAX_DISTANCE,
   'That is too far from the board.',
 );
 const trueOrFalse = check((value) => typeof value === 'boolean', 'Must be true or false.');
 const uuid = check(isUuid, 'Must be an id.');
+const person = check((value) => PEOPLE.some(({ id }) => id === value), 'Unknown person.');
+const page = check((value) => PAGE_NAMES.some((name) => name === value), 'Unknown page.');
 
 /** Every editable field and its rule. Fields not listed here can't be written. */
 const FIELD_RULES: Record<CollectionName, Record<string, Rule>> = {
@@ -69,9 +71,10 @@ const FIELD_RULES: Record<CollectionName, Record<string, Rule>> = {
     month: optional(wholeNumber('The month', 1, 12)),
     status: check((value) => STATUSES.some(({ id }) => id === value), 'Unknown status.'),
     activityTypeId: optional(uuid),
-    person: optional(check((value) => PEOPLE.some(({ id }) => id === value), 'Unknown person.')),
+    person: optional(person),
     heartedByJosh: trueOrFalse,
     heartedByAmelia: trueOrFalse,
+    surpriseBy: optional(person),
     links: check(
       (value) => Array.isArray(value) && value.length <= MAX_LINKS && value.every(isWebLink),
       `Links must be web addresses, ${MAX_LINKS} at most.`,
@@ -109,10 +112,17 @@ const FIELD_RULES: Record<CollectionName, Record<string, Rule>> = {
     deleted: trueOrFalse,
   },
   columnPlaces: {
-    page: check((value) => PAGE_NAMES.some((name) => name === value), 'Unknown page.'),
+    page,
     columnKey: requiredText('The column', MAX_COLUMN_KEY_LENGTH),
-    x: columnShift,
-    y: columnShift,
+    x: boardDistance,
+    y: boardDistance,
+    deleted: trueOrFalse,
+  },
+  stickers: {
+    page,
+    name: check((value) => STICKER_NAMES.some((name) => name === value), 'Unknown sticker.'),
+    x: boardDistance,
+    y: boardDistance,
     deleted: trueOrFalse,
   },
   goals: {

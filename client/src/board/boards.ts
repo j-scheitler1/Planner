@@ -136,6 +136,7 @@ export function newTile(
     person: creator,
     heartedByJosh: false,
     heartedByAmelia: false,
+    surpriseBy: null,
     links: [],
     photoId: null,
     costCents: null,

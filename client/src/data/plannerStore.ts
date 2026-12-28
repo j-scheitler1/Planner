@@ -12,6 +12,7 @@ import {
   type PlannerEvent,
   type PlannerRecord,
   type PlannerSnapshot,
+  type Sticker,
   type Tile,
 } from '../../../shared/planner.ts';
 import { ApiError, type PlannerApi } from './api.ts';
@@ -45,6 +46,7 @@ export interface PlannerView {
   goalColumns: GoalColumn[];
   goals: Goal[];
   columnPlaces: ColumnPlace[];
+  stickers: Sticker[];
 }
 
 interface UpdateOptions {
@@ -57,6 +59,7 @@ const NO_RECORDS: RecordMaps = {
   goalColumns: new Map(),
   goals: new Map(),
   columnPlaces: new Map(),
+  stickers: new Map(),
 };
 
 /**
@@ -282,6 +285,7 @@ export class PlannerStore {
       goalColumns: listExisting<'goalColumns'>(this.#records, 'goalColumns'),
       goals: listExisting<'goals'>(this.#records, 'goals'),
       columnPlaces: listExisting<'columnPlaces'>(this.#records, 'columnPlaces'),
+      stickers: listExisting<'stickers'>(this.#records, 'stickers'),
     };
   }
 

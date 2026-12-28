@@ -25,6 +25,7 @@ class FakeApi {
       goalColumns: [],
       goals: [],
       columnPlaces: [],
+      stickers: [],
       me: 'josh',
     };
   };

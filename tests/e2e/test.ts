@@ -57,6 +57,8 @@ export async function openPlanner(
 ): Promise<Page> {
   const context = await browser.newContext({ baseURL: url, ...options });
   const page = await context.newPage();
+  // Tests share a planner, so what one test did would pop up as news in the next.
+  await page.route('**/api/news', (route) => route.fulfill({ json: { items: [], through: 0 } }));
   await page.goto('/2027/months');
   await page.getByLabel('Email').fill(email);
   await page.getByLabel('Password').fill(PASSWORD);

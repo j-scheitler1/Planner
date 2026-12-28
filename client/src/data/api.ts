@@ -3,6 +3,7 @@ import type {
   CollectionName,
   Collections,
   NewRecord,
+  NewsResponse,
   PlannerResponse,
 } from '../../../shared/planner.ts';
 
@@ -35,6 +36,16 @@ export const api = {
     sendJson<Collections[C]>('POST', `/api/${collection}`, record),
   updateRecord: <C extends CollectionName>(collection: C, id: string, changes: Changes<C>) =>
     sendJson<Collections[C]>('PATCH', `/api/${collection}/${id}`, changes),
+  loadNews: () => send<NewsResponse>('/api/news'),
+  /** Marks news up to an id as read, or all of it. */
+  markNewsRead: (through: number | null) =>
+    send<void>('/api/news/read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ through }),
+      // Often sent while the page is being closed.
+      keepalive: true,
+    }),
   startYear: (year: number, carriedTileIds: string[]) =>
     sendJson<{ year: number }>('POST', '/api/years', { year, carriedTileIds }),
   uploadPhoto: (photo: Blob) =>
