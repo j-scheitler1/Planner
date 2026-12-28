@@ -1,6 +1,13 @@
-import { PEOPLE, type ActivityType, type Changes, type Tile } from '../../../shared/planner.ts';
+import {
+  PEOPLE,
+  type ActivityType,
+  type Changes,
+  type Person,
+  type Tile,
+} from '../../../shared/planner.ts';
 import { findProblem } from '../../../shared/validation.ts';
 import { buildColumns, placeTile, type BoardName, type Column } from '../board/boards.ts';
+import { AlsoOpenNote } from '../ui/AlsoOpenNote.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { TextField } from '../ui/TextField.tsx';
 import { formatCost, formatDuration, parseCostCents, parseDurationMinutes } from './fieldText.ts';
@@ -10,6 +17,8 @@ import { PhotoField } from './PhotoField.tsx';
 
 interface TileDetailsProps {
   tile: Tile;
+  /** The other person, while they have the same tile open. */
+  alsoOpenBy: Person | null;
   board: BoardName;
   /** This year's tiles and activity types. */
   tiles: Tile[];
@@ -29,7 +38,7 @@ const TYPING = { isTyping: true };
 const NO_TYPE_COLUMN: Column = { key: 'no-type', title: 'No type yet', value: null, tiles: [] };
 
 export function TileDetails(props: TileDetailsProps) {
-  const { tile, board, tiles, types, onChange, onDelete, onClose } = props;
+  const { tile, alsoOpenBy, board, tiles, types, onChange, onDelete, onClose } = props;
 
   const listColumns = (name: BoardName) => {
     const columns = buildColumns(name, tiles, types);
@@ -48,6 +57,7 @@ export function TileDetails(props: TileDetailsProps) {
 
   return (
     <Dialog label={`Details of ${tile.title}`} onClose={onClose}>
+      <AlsoOpenNote person={alsoOpenBy} />
       <TextField
         label="Title"
         className="title-field"

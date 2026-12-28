@@ -58,7 +58,8 @@ export function column(page: Page, name: string): Locator {
 }
 
 export function tileIn(page: Page, columnName: string, title: string): Locator {
-  return column(page, columnName).getByRole('button', { name: title });
+  const openers = page.locator('.tile-open, .goal-open');
+  return column(page, columnName).getByRole('button', { name: title }).and(openers);
 }
 
 export async function addTile(page: Page, columnName: string, title: string): Promise<void> {

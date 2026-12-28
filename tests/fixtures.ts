@@ -11,6 +11,8 @@ export function makeNewTile(changes: Partial<Tile> = {}): NewRecord<'tiles'> {
     status: 'ideas',
     activityTypeId: null,
     person: null,
+    heartedByJosh: false,
+    heartedByAmelia: false,
     links: [],
     photoId: null,
     costCents: null,

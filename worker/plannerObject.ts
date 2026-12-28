@@ -1,11 +1,18 @@
 import { DurableObject } from 'cloudflare:workers';
-import type { CursorEvent, LiveMessage, Person, PlannerEvent } from '../shared/planner.ts';
+import type { LiveMessage, Person, PlannerEvent, PresenceMessage } from '../shared/planner.ts';
 import { createApi } from './api.ts';
 import { restoreBackup, saveBackup } from './backup.ts';
 import { prepareDatabase } from './database.ts';
-import { readCursorPosition } from './cursors.ts';
+import { readPresenceMessage } from './presence.ts';
 import type { Environment } from './environment.ts';
 import type { Session } from './sessions.ts';
+
+/** Kept with each connection, because the object may sleep and forget everything else. */
+interface Screen {
+  person: Person;
+  /** The tile or goal whose details are open. */
+  openId: string | null;
+}
 
 /** Holds the planner's data and the connections to every open screen. */
 export class PlannerObject extends DurableObject<Environment> {
@@ -34,28 +41,42 @@ export class PlannerObject extends DurableObject<Environment> {
     return saveBackup(this.ctx.storage, this.env.BACKUPS, new Date());
   }
 
-  /** Passes a pointer movement on to the other person. Nothing is stored. */
-  override webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): void {
-    const position = readCursorPosition(message);
-    if (position !== undefined) this.#shareCursor(socket, position);
+  /** Passes on what one person is doing to the other person's screens. */
+  override webSocketMessage(socket: WebSocket, text: string | ArrayBuffer): void {
+    const message = readPresenceMessage(text);
+    if (!message) return;
+    const screen = readScreen(socket);
+    if (message.type === 'open') {
+      socket.serializeAttachment({ ...screen, openId: message.id } satisfies Screen);
+    }
+    this.#tellOthers(screen.person, message);
   }
 
   override webSocketClose(socket: WebSocket): void {
-    this.#shareCursor(socket, null);
+    const { person } = readScreen(socket);
+    // After a lost connection, the person may already be back on a new one.
+    const remaining = this.ctx.getWebSockets().filter((other) => other !== socket);
+    const current = remaining.map(readScreen).findLast((screen) => screen.person === person);
+    this.#tellOthers(person, { type: 'cursor', position: null });
+    this.#tellOthers(person, { type: 'open', id: current?.openId ?? null });
   }
 
-  #shareCursor(from: WebSocket, position: CursorEvent['position']): void {
-    const person = personOf(from);
-    const event: CursorEvent = { type: 'cursor', person, position };
-    const others = this.ctx.getWebSockets().filter((socket) => personOf(socket) !== person);
-    sendToAll(others, event);
+  #tellOthers(person: Person, message: PresenceMessage): void {
+    const others = this.ctx
+      .getWebSockets()
+      .filter((socket) => readScreen(socket).person !== person);
+    sendToAll(others, { ...message, person });
   }
 
   #openChangeFeed({ hash, person }: Session): Response {
     const { 0: browserSide, 1: serverSide } = new WebSocketPair();
+    const screens = this.ctx.getWebSockets().map(readScreen);
     this.ctx.acceptWebSocket(serverSide, [hash]);
-    // Kept with the connection, because this object may sleep and forget everything else.
-    serverSide.serializeAttachment(person);
+    serverSide.serializeAttachment({ person, openId: null } satisfies Screen);
+    const partner = screens.findLast((screen) => screen.person !== person && screen.openId);
+    if (partner) {
+      sendToAll([serverSide], { type: 'open', id: partner.openId, person: partner.person });
+    }
     return new Response(null, { status: 101, webSocket: browserSide });
   }
 
@@ -68,8 +89,8 @@ export class PlannerObject extends DurableObject<Environment> {
   }
 }
 
-function personOf(socket: WebSocket): Person {
-  return socket.deserializeAttachment() as Person;
+function readScreen(socket: WebSocket): Screen {
+  return socket.deserializeAttachment() as Screen;
 }
 
 function sendToAll(sockets: WebSocket[], message: LiveMessage): void {

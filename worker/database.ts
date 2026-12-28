@@ -23,6 +23,8 @@ const SCHEMA = `
     status TEXT NOT NULL,
     activityTypeId TEXT REFERENCES activityTypes (id),
     person TEXT,
+    heartedByJosh INTEGER NOT NULL DEFAULT 0,
+    heartedByAmelia INTEGER NOT NULL DEFAULT 0,
     links TEXT NOT NULL,
     photoId TEXT,
     costCents INTEGER,
@@ -90,6 +92,8 @@ const SCHEMA = `
 const FIELDS_ADDED_LATER = [
   { table: 'tiles', name: 'person', type: 'TEXT' },
   { table: 'tiles', name: 'durationMinutes', type: 'INTEGER' },
+  { table: 'tiles', name: 'heartedByJosh', type: 'INTEGER NOT NULL DEFAULT 0' },
+  { table: 'tiles', name: 'heartedByAmelia', type: 'INTEGER NOT NULL DEFAULT 0' },
   { table: 'goals', name: 'columnId', type: 'TEXT REFERENCES goalColumns (id)' },
 ];
 

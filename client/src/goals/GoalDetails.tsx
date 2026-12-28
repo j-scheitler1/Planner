@@ -1,13 +1,16 @@
-import type { Changes, Goal, GoalColumn } from '../../../shared/planner.ts';
+import type { Changes, Goal, GoalColumn, Person } from '../../../shared/planner.ts';
 import { findProblem } from '../../../shared/validation.ts';
 import { parseWholeNumber } from '../details/fieldText.ts';
 import { PlaceInColumn } from '../details/PlaceInColumn.tsx';
+import { AlsoOpenNote } from '../ui/AlsoOpenNote.tsx';
 import { Dialog } from '../ui/Dialog.tsx';
 import { TextField } from '../ui/TextField.tsx';
 import { buildGoalColumns, placeGoal } from './goalColumns.ts';
 
 interface GoalDetailsProps {
   goal: Goal;
+  /** The other person, while they have the same goal open. */
+  alsoOpenBy: Person | null;
   /** This year's goals and their columns. */
   goals: Goal[];
   goalColumns: GoalColumn[];
@@ -19,12 +22,13 @@ interface GoalDetailsProps {
 const TYPING = { isTyping: true };
 
 export function GoalDetails(props: GoalDetailsProps) {
-  const { goal, goals, goalColumns, onChange, onDelete, onClose } = props;
+  const { goal, alsoOpenBy, goals, goalColumns, onChange, onDelete, onClose } = props;
   const columns = buildGoalColumns(goals, goalColumns, { alwaysShowNoColumn: true });
   const column = columns.find((option) => option.goals.includes(goal))!;
 
   return (
     <Dialog label={`Details of ${goal.title}`} onClose={onClose}>
+      <AlsoOpenNote person={alsoOpenBy} />
       <TextField
         label="Title"
         className="title-field"

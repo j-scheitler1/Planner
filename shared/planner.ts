@@ -36,6 +36,18 @@ export const PEOPLE = [
 
 export type Person = (typeof PEOPLE)[number]['id'];
 
+/** Hearts are one field per person, so that both can heart a tile at the same moment. */
+export const HEART_FIELDS = { josh: 'heartedByJosh', amelia: 'heartedByAmelia' } as const;
+
+export const REACTIONS = [
+  { id: 'heart', emoji: '❤️' },
+  { id: 'party', emoji: '🎉' },
+  { id: 'laugh', emoji: '😂' },
+  { id: 'thumbs-up', emoji: '👍' },
+] as const;
+
+export type ReactionId = (typeof REACTIONS)[number]['id'];
+
 const FINISHED_STATUSES: readonly Status[] = ['completed', 'dropped', 'would-do-again'];
 
 export const STARTING_ACTIVITY_TYPES = [
@@ -66,6 +78,8 @@ export interface Tile extends BaseRecord {
   activityTypeId: string | null;
   /** Whose tile it is, or null when nobody is chosen. */
   person: Person | null;
+  heartedByJosh: boolean;
+  heartedByAmelia: boolean;
   links: string[];
   photoId: string | null;
   costCents: number | null;
@@ -166,11 +180,14 @@ export interface CursorPosition {
   y: number;
 }
 
-/** The other person's pointer moved, or left the board when the position is null. */
-export interface CursorEvent {
-  type: 'cursor';
-  person: Person;
-  position: CursorPosition | null;
-}
+/** What a screen tells the other person's screens. None of it is stored with the planner. */
+export type PresenceMessage =
+  /** The pointer moved, or left the board when the position is null. */
+  | { type: 'cursor'; position: CursorPosition | null }
+  /** The details of a tile or goal were opened, or closed when the id is null. */
+  | { type: 'open'; id: string | null }
+  | { type: 'reaction'; reaction: ReactionId; position: CursorPosition };
 
-export type LiveMessage = PlannerEvent | CursorEvent;
+export type PresenceEvent = PresenceMessage & { person: Person };
+
+export type LiveMessage = PlannerEvent | PresenceEvent;

@@ -70,6 +70,8 @@ const FIELD_RULES: Record<CollectionName, Record<string, Rule>> = {
     status: check((value) => STATUSES.some(({ id }) => id === value), 'Unknown status.'),
     activityTypeId: optional(uuid),
     person: optional(check((value) => PEOPLE.some(({ id }) => id === value), 'Unknown person.')),
+    heartedByJosh: trueOrFalse,
+    heartedByAmelia: trueOrFalse,
     links: check(
       (value) => Array.isArray(value) && value.length <= MAX_LINKS && value.every(isWebLink),
       `Links must be web addresses, ${MAX_LINKS} at most.`,

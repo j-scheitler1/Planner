@@ -221,6 +221,74 @@ button:disabled {
   left: 16px;
 }
 
+/* Floats up from where it was sent and fades out. */
+.reaction {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.reaction span {
+  display: block;
+  margin: -24px 0 0 -18px;
+  font-size: 36px;
+  line-height: 1;
+  animation: float-up 1.8s ease-out forwards;
+}
+
+@keyframes float-up {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  15% {
+    opacity: 1;
+    transform: scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-150px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @keyframes float-up {
+    0%,
+    80% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+    }
+  }
+}
+
+/* A popover, because only those can be drawn above an open dialog. */
+.confetti {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  width: 100vw;
+  height: 100vh;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: none;
+}
+
+.confetti i {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  width: 10px;
+  height: 14px;
+  border-radius: 2px;
+}
+
 /* Boards */
 
 .board {
@@ -275,18 +343,92 @@ button:disabled {
 }
 
 .tile {
-  --photo-height: 110px;
   position: relative;
   isolation: isolate;
-  display: block;
-  width: 100%;
-  margin: 0 0 14px;
-  padding: 11px 13px;
-  border: 0;
+  margin-bottom: 14px;
   border-radius: 4px;
   background: var(--fill);
+}
+
+.tile-open {
+  display: block;
+  width: 100%;
+  padding: 11px 13px;
+  border: 0;
+  background: none;
   text-align: left;
   cursor: grab;
+}
+
+/* Leaves room for the hearts in the corner. */
+.tile-open .tile-title {
+  padding-right: 42px;
+}
+
+.tile-hearts {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: flex;
+  padding: 3px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--muted);
+}
+
+.tile-hearts:hover {
+  color: var(--text);
+}
+
+.tile-hearts [data-person] .icon {
+  fill: var(--person);
+  stroke: var(--person);
+}
+
+.both-want {
+  display: block;
+  margin-top: 5px;
+  color: var(--text);
+  font: 17px/1.2 var(--hand);
+}
+
+/* What the other person has open. */
+[data-open-by='josh'] {
+  --open-by: #0b7579;
+}
+[data-open-by='amelia'] {
+  --open-by: #a3158e;
+}
+[data-theme='dark'] [data-open-by='josh'] {
+  --open-by: #4fd0d4;
+}
+[data-theme='dark'] [data-open-by='amelia'] {
+  --open-by: #f59be6;
+}
+
+.column [data-open-by] {
+  box-shadow: 0 0 0 4px var(--open-by);
+}
+
+.open-by-tag {
+  position: absolute;
+  right: 6px;
+  bottom: -10px;
+  z-index: 1;
+  padding: 0 8px;
+  border-radius: 8px;
+  background: var(--person);
+  color: var(--surface);
+  font-size: 13px;
+}
+
+.also-open {
+  margin-right: 40px !important;
+  padding: 8px 12px;
+  border-left: 8px solid var(--person);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--person) 12%, transparent);
 }
 
 :is(.tile, .goal)[data-dragged] {
@@ -306,7 +448,7 @@ button:disabled {
 .tile-photo {
   display: block;
   width: 100%;
-  height: var(--photo-height);
+  height: 110px;
   margin-bottom: 8px;
   border-radius: 3px;
   object-fit: cover;
@@ -335,8 +477,11 @@ button:disabled {
 
 /* Drawn inside the edge, so that it doesn't cover the sketchy outline. */
 .tile[data-person] {
-  padding-left: 20px;
   background: linear-gradient(to right, var(--person) 8px, var(--fill) 8px);
+}
+
+.tile[data-person] .tile-open {
+  padding-left: 20px;
 }
 
 .person-tag {
@@ -465,6 +610,11 @@ button:disabled {
 .toolbar-account {
   top: 14px;
   right: 14px;
+}
+
+.toolbar-reactions {
+  right: 14px;
+  bottom: 14px;
 }
 
 .toolbar-view {

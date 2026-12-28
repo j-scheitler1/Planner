@@ -9,7 +9,9 @@ import { editableFields, findProblem, isUuid } from '../shared/validation.ts';
 import { nextVersion, type Database } from './database.ts';
 import { RequestError } from './requestError.ts';
 
-const BOOLEAN_FIELDS = ['deleted', 'done'];
+const BOOLEAN_FIELDS = ['deleted', 'done', 'heartedByJosh', 'heartedByAmelia'];
+/** Lets a screen that was opened before these fields existed keep adding tiles. */
+const LATER_TILE_FIELDS = { heartedByJosh: false, heartedByAmelia: false };
 const JSON_FIELDS = ['links'];
 /** Fields that point to another record, and the collection it is in. */
 const REFERENCE_FIELDS = { activityTypeId: 'activityTypes', columnId: 'goalColumns' } as const;
@@ -45,7 +47,8 @@ export function createRecord<C extends CollectionName>(
   collection: C,
   input: Row,
 ): Collections[C] {
-  const { id, year, ...fields } = input;
+  const { id, year, ...fields } =
+    collection === 'tiles' ? { ...LATER_TILE_FIELDS, ...input } : input;
   if (!isUuid(id)) throw new RequestError(400, 'A new item needs a valid id.');
   const missing = editableFields(collection).filter((field) => !Object.hasOwn(fields, field));
   if (missing.length > 0) throw new RequestError(400, `Missing: ${missing.join(', ')}`);

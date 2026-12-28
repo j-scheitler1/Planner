@@ -8,6 +8,7 @@ import { useTileDrag, type DropTarget } from '../board/useTileDrag.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 import type { HistoryEntry } from '../data/history.ts';
 import type { PlannerStore } from '../data/plannerStore.ts';
+import type { PartnerOpen } from '../data/presence.ts';
 import { Composer } from '../ui/Composer.tsx';
 import { GoalCard } from './GoalCard.tsx';
 import { buildGoalColumns, placeGoal, type GoalColumnView } from './goalColumns.ts';
@@ -20,12 +21,15 @@ interface GoalsBoardProps {
   store: PlannerStore;
   viewport: Viewport;
   places: ColumnPlaces;
+  /** What the other person has open. */
+  partnerOpen: PartnerOpen | null;
   onOpenGoal(goalId: string): void;
   onNotify(message: string, entry?: HistoryEntry): void;
 }
 
 export function GoalsBoard(props: GoalsBoardProps) {
-  const { year, goals, goalColumns, store, viewport, places, onOpenGoal, onNotify } = props;
+  const { year, goals, goalColumns, store, viewport, places, partnerOpen, onOpenGoal, onNotify } =
+    props;
   const columns = buildGoalColumns(goals, goalColumns);
 
   const dropGoal = (goalId: string, { columnKey, index }: DropTarget) => {
@@ -91,6 +95,7 @@ export function GoalsBoard(props: GoalsBoardProps) {
             <GoalCard
               goal={goal}
               isDragged={isDragged}
+              openBy={partnerOpen?.id === goal.id ? partnerOpen.person : null}
               onOpen={() => onOpenGoal(goal.id)}
               onDragStart={startDrag}
               onChange={(changes) => store.update('goals', goal.id, changes)}

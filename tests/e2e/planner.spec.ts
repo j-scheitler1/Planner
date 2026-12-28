@@ -363,3 +363,66 @@ test('each person sees where the other is pointing', async ({ planner, otherPlan
   await planner.context().close();
   await expect(josh).toHaveCount(0);
 });
+
+test('a tile is marked while the other person has it open', async ({ planner, otherPlanner }) => {
+  await addTile(planner, 'January', 'Ski trip');
+  const marked = otherPlanner.locator('.tile[data-open-by="josh"]');
+  await tileIn(planner, 'January', 'Ski trip').click();
+  await expect(marked).toContainText('Ski trip');
+  // Someone who arrives later must see it too.
+  await otherPlanner.reload();
+  await expect(marked).toContainText('Ski trip');
+
+  await tileIn(otherPlanner, 'January', 'Ski trip').click();
+  await expect(otherPlanner.getByRole('dialog')).toContainText('Josh has this open too');
+  await expect(planner.getByRole('dialog')).toContainText('Amelia has this open too');
+  await planner.keyboard.press('Escape');
+  await expect(otherPlanner.getByText('Josh has this open too')).toHaveCount(0);
+  await expect(marked).toHaveCount(0);
+});
+
+test('a tile that both people heart gets a badge', async ({ planner, otherPlanner }) => {
+  await addTile(planner, 'February', 'Fondue night');
+  const badge = 'You both want this';
+  const heart = (page: Page) => page.getByRole('button', { name: 'Heart Fondue night' });
+  await heart(planner).click();
+  await expect(planner.getByRole('dialog')).toHaveCount(0);
+  await expect(heart(planner)).toHaveAttribute('aria-pressed', 'true');
+  await expect(heart(otherPlanner)).toHaveAttribute('aria-pressed', 'false');
+  await expect(otherPlanner.getByText(badge)).toHaveCount(0);
+  await heart(otherPlanner).click();
+  await expect(tileIn(planner, 'February', 'Fondue night')).toContainText(badge);
+  await waitUntilSaved(otherPlanner);
+  await planner.reload();
+  await expect(tileIn(planner, 'February', 'Fondue night')).toContainText(badge);
+});
+
+test('reactions float up on both screens, but not while typing', async ({
+  planner,
+  otherPlanner,
+}) => {
+  await planner.mouse.move(600, 500);
+  await expect(otherPlanner.locator('.partner-cursor')).toBeVisible();
+  await planner.keyboard.press('2');
+  await expect(planner.locator('.reaction')).toHaveText('🎉');
+  await expect(otherPlanner.locator('.reaction')).toHaveText('🎉');
+  await expect(otherPlanner.locator('.reaction')).toHaveCount(0);
+  await addTile(planner, 'April', 'Trip 1');
+  await expect(planner.locator('.reaction')).toHaveCount(0);
+  await planner.getByRole('button', { name: '❤️' }).click();
+  await expect(otherPlanner.locator('.reaction')).toHaveText('❤️');
+});
+
+test('completing a tile throws confetti on both screens', async ({ planner, otherPlanner }) => {
+  await addTile(planner, 'March', 'Paint the kitchen');
+  await expect(tileIn(otherPlanner, 'March', 'Paint the kitchen')).toBeVisible();
+  await tileIn(planner, 'March', 'Paint the kitchen').click();
+  await planner.getByLabel('Status').selectOption('In progress');
+  await expect(planner.locator('.confetti')).toHaveCount(0);
+  await Promise.all([
+    expect(planner.locator('.confetti')).toBeVisible(),
+    expect(otherPlanner.locator('.confetti')).toBeVisible(),
+    planner.getByLabel('Status').selectOption('Completed'),
+  ]);
+  await expect(planner.locator('.confetti')).toHaveCount(0);
+});

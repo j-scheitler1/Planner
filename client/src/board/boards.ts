@@ -134,6 +134,8 @@ export function newTile(
     status: 'ideas',
     activityTypeId: null,
     person: creator,
+    heartedByJosh: false,
+    heartedByAmelia: false,
     links: [],
     photoId: null,
     costCents: null,

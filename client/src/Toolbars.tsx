@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { PAGE_NAMES, type PageName } from '../../shared/planner.ts';
+import { PAGE_NAMES, REACTIONS, type PageName, type ReactionId } from '../../shared/planner.ts';
 import type { Viewport } from './canvas/viewport.ts';
 import type { PlannerStore, PlannerView } from './data/plannerStore.ts';
 import { IconButton } from './ui/IconButton.tsx';
@@ -73,6 +73,24 @@ export function ViewToolbar({ viewport, store, canUndo, canRedo, onLineUp }: Vie
       {onLineUp && <IconButton icon="columns" label="Line up the columns" onClick={onLineUp} />}
       <IconButton icon="undo" label="Undo" disabled={!canUndo} onClick={() => store.undo()} />
       <IconButton icon="redo" label="Redo" disabled={!canRedo} onClick={() => store.redo()} />
+    </div>
+  );
+}
+
+export function ReactionToolbar({ onReact }: { onReact(reaction: ReactionId): void }) {
+  return (
+    <div className="toolbar toolbar-reactions" role="group" aria-label="Reactions">
+      {REACTIONS.map(({ id, emoji }, index) => (
+        <button
+          key={id}
+          type="button"
+          className="icon-button"
+          title={`Send ${emoji} (or press ${index + 1} to send it from your cursor)`}
+          onClick={() => onReact(id)}
+        >
+          {emoji}
+        </button>
+      ))}
     </div>
   );
 }

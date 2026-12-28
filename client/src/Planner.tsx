@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { PageName } from '../../shared/planner.ts';
 import { Board } from './board/Board.tsx';
 import type { BoardName } from './board/boards.ts';
@@ -6,8 +6,10 @@ import { createColumnPlaces } from './board/columnPlaces.ts';
 import { Canvas } from './canvas/Canvas.tsx';
 import { Viewport } from './canvas/viewport.ts';
 import { PartnerCursor } from './canvas/PartnerCursor.tsx';
-import { useShareCursor } from './canvas/useShareCursor.ts';
-import type { CursorSharing } from './data/cursorSharing.ts';
+import { ReactionLayer } from './canvas/ReactionLayer.tsx';
+import { usePointerSharing } from './canvas/usePointerSharing.ts';
+import { useConfetti } from './canvas/useConfetti.ts';
+import type { Presence } from './data/presence.ts';
 import type { HistoryEntry } from './data/history.ts';
 import type { PlannerStore, PlannerView } from './data/plannerStore.ts';
 import { NewYearDialog } from './details/NewYearDialog.tsx';
@@ -16,18 +18,18 @@ import { GoalDetails } from './goals/GoalDetails.tsx';
 import { GoalsBoard } from './goals/GoalsBoard.tsx';
 import { Notices, type BoardNotice } from './Notices.tsx';
 import { useRoute } from './route.ts';
-import { AccountToolbar, MainToolbar, ViewToolbar } from './Toolbars.tsx';
+import { AccountToolbar, MainToolbar, ReactionToolbar, ViewToolbar } from './Toolbars.tsx';
 
 interface PlannerProps {
   store: PlannerStore;
-  cursors: CursorSharing;
+  presence: Presence;
   view: PlannerView;
   onSignOut(): void;
 }
 
 type OpenDialog = { kind: 'tile' | 'goal'; id: string } | { kind: 'newYear' } | null;
 
-export function Planner({ store, cursors, view, onSignOut }: PlannerProps) {
+export function Planner({ store, presence, view, onSignOut }: PlannerProps) {
   const { route, goTo } = useRoute();
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const [notice, setNotice] = useState<BoardNotice | null>(null);
@@ -36,7 +38,9 @@ export function Planner({ store, cursors, view, onSignOut }: PlannerProps) {
   const year = view.years.find((known) => known === route.year) ?? latestYear;
   const viewport = useViewport(year, page);
   useUndoKeys(store);
-  useShareCursor(cursors, viewport, year, page);
+  useConfetti(view.tiles);
+  const react = usePointerSharing(presence, viewport, year, page);
+  const partnerOpen = useSyncExternalStore(presence.subscribe, presence.getPartnerOpen);
 
   const tiles = useMemo(() => view.tiles.filter((tile) => tile.year === year), [view.tiles, year]);
   const types = useMemo(
@@ -56,6 +60,10 @@ export function Planner({ store, cursors, view, onSignOut }: PlannerProps) {
   const openTile = dialog?.kind === 'tile' && tiles.find(({ id }) => id === dialog.id);
   const openGoal = dialog?.kind === 'goal' && goals.find(({ id }) => id === dialog.id);
 
+  const openId = (openTile && openTile.id) || (openGoal && openGoal.id) || null;
+  useEffect(() => presence.shareOpen(openId), [presence, openId]);
+  const alsoOpenBy = openId !== null && partnerOpen?.id === openId ? partnerOpen.person : null;
+
   return (
     <>
       <Canvas key={`${year}/${page}`} viewport={viewport}>
@@ -67,6 +75,7 @@ export function Planner({ store, cursors, view, onSignOut }: PlannerProps) {
             store={store}
             viewport={viewport}
             places={places}
+            partnerOpen={partnerOpen}
             onNotify={showNotice}
             onOpenGoal={(id) => setDialog({ kind: 'goal', id })}
           />
@@ -80,11 +89,13 @@ export function Planner({ store, cursors, view, onSignOut }: PlannerProps) {
             store={store}
             viewport={viewport}
             places={places}
+            partnerOpen={partnerOpen}
             onOpenTile={openTileDetails}
             onNotify={showNotice}
           />
         )}
-        <PartnerCursor cursors={cursors} viewport={viewport} year={year} page={page} />
+        <PartnerCursor presence={presence} viewport={viewport} year={year} page={page} />
+        <ReactionLayer presence={presence} viewport={viewport} year={year} page={page} />
       </Canvas>
 
       <MainToolbar
@@ -101,6 +112,7 @@ export function Planner({ store, cursors, view, onSignOut }: PlannerProps) {
         canRedo={view.canRedo}
         onLineUp={places.lineUp}
       />
+      <ReactionToolbar onReact={react} />
       <AccountToolbar view={view} onSignOut={onSignOut} />
       <Notices view={view} store={store} notice={notice} onDismissNotice={dismissNotice} />
 
@@ -108,6 +120,7 @@ export function Planner({ store, cursors, view, onSignOut }: PlannerProps) {
         <TileDetails
           key={openTile.id}
           tile={openTile}
+          alsoOpenBy={alsoOpenBy}
           board={page as BoardName}
           tiles={tiles}
           types={types}
@@ -124,6 +137,7 @@ export function Planner({ store, cursors, view, onSignOut }: PlannerProps) {
         <GoalDetails
           key={openGoal.id}
           goal={openGoal}
+          alsoOpenBy={alsoOpenBy}
           goals={goals}
           goalColumns={goalColumns}
           onChange={(changes, options) => store.update('goals', openGoal.id, changes, options)}

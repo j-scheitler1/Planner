@@ -1,8 +1,10 @@
-import type { ActivityType, Person, Tile } from '../../../shared/planner.ts';
+import { useCallback } from 'react';
+import type { ActivityType, Changes, Person, Tile } from '../../../shared/planner.ts';
 import { MAX_COLUMN_NAME_LENGTH, MAX_TITLE_LENGTH } from '../../../shared/validation.ts';
 import type { Viewport } from '../canvas/viewport.ts';
 import type { HistoryEntry } from '../data/history.ts';
 import type { PlannerStore } from '../data/plannerStore.ts';
+import type { PartnerOpen } from '../data/presence.ts';
 import { formatCost, formatHours } from '../details/fieldText.ts';
 import { Composer } from '../ui/Composer.tsx';
 import { BoardColumn } from './BoardColumn.tsx';
@@ -35,12 +37,26 @@ interface BoardProps {
   store: PlannerStore;
   viewport: Viewport;
   places: ColumnPlaces;
+  /** What the other person has open. */
+  partnerOpen: PartnerOpen | null;
   onOpenTile(tileId: string): void;
   onNotify(message: string, entry?: HistoryEntry): void;
 }
 
 export function Board(props: BoardProps) {
-  const { board, year, tiles, types, me, store, viewport, places, onOpenTile, onNotify } = props;
+  const {
+    board,
+    year,
+    tiles,
+    types,
+    me,
+    store,
+    viewport,
+    places,
+    partnerOpen,
+    onOpenTile,
+    onNotify,
+  } = props;
   const columns = buildColumns(board, tiles, types);
 
   const dropTile = (tileId: string, { columnKey, index }: DropTarget) => {
@@ -51,6 +67,12 @@ export function Board(props: BoardProps) {
     if (!isUnmoved) store.update('tiles', tileId, placeTile(board, tile, column, index));
   };
   const { drag, startDrag } = useTileDrag(viewport, dropTile);
+
+  // Stays the same function between renders, so unchanged tiles aren't drawn again.
+  const changeTile = useCallback(
+    (tileId: string, changes: Changes<'tiles'>) => void store.update('tiles', tileId, changes),
+    [store],
+  );
 
   const summarize = (tile: Tile) => {
     const parts = {
@@ -122,7 +144,10 @@ export function Board(props: BoardProps) {
               tile={tile}
               summary={summarize(tile)}
               isDragged={isDragged}
+              openBy={partnerOpen?.id === tile.id ? partnerOpen.person : null}
+              me={me}
               onOpen={onOpenTile}
+              onChange={changeTile}
               onDragStart={startDrag}
             />
           )}
