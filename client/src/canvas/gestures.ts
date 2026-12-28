@@ -1,3 +1,4 @@
+import { listenForTouches } from './touch.ts';
 import type { Viewport } from './viewport.ts';
 
 const WHEEL_ZOOM_SPEED = 0.01;
@@ -45,6 +46,7 @@ export function listenForGestures(canvas: HTMLElement, viewport: Viewport): () =
   canvas.addEventListener(
     'pointerdown',
     (event) => {
+      if (event.pointerType === 'touch') return;
       const isOnControl = (event.target as Element).closest(
         'button, input, [data-tile], [data-column]',
       );
@@ -65,6 +67,16 @@ export function listenForGestures(canvas: HTMLElement, viewport: Viewport): () =
   );
   canvas.addEventListener('lostpointercapture', () => delete canvas.dataset.panning, options);
 
+  listenForTouches(canvas, viewport, listeners.signal);
+  // Holding a finger still would otherwise open a menu instead of picking up a tile.
+  canvas.addEventListener(
+    'contextmenu',
+    (event) => {
+      if ((event as PointerEvent).pointerType === 'touch') event.preventDefault();
+    },
+    options,
+  );
+
   let lastScale = 1;
   canvas.addEventListener(
     'gesturestart',
@@ -78,6 +90,8 @@ export function listenForGestures(canvas: HTMLElement, viewport: Viewport): () =
     'gesturechange',
     (event) => {
       event.preventDefault();
+      // iPhones also report the fingers one by one, which listenForTouches handles.
+      if (navigator.maxTouchPoints > 0) return;
       const { scale, clientX, clientY } = event as SafariGestureEvent;
       viewport.zoomBy(scale / lastScale, { x: clientX, y: clientY });
       lastScale = scale;

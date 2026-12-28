@@ -66,9 +66,19 @@ export function ViewToolbar({ viewport, store, canUndo, canRedo, onLineUp }: Vie
   const zoom = useSyncExternalStore(viewport.subscribe, viewport.getZoom);
   return (
     <div className="toolbar toolbar-view" role="group" aria-label="View and history">
-      <IconButton icon="minus" label="Zoom out" onClick={() => viewport.zoomBy(1 / ZOOM_STEP)} />
+      <IconButton
+        icon="minus"
+        className="zoom-button"
+        label="Zoom out"
+        onClick={() => viewport.zoomBy(1 / ZOOM_STEP)}
+      />
       <span className="zoom-level">{Math.round(zoom * 100)}%</span>
-      <IconButton icon="plus" label="Zoom in" onClick={() => viewport.zoomBy(ZOOM_STEP)} />
+      <IconButton
+        icon="plus"
+        className="zoom-button"
+        label="Zoom in"
+        onClick={() => viewport.zoomBy(ZOOM_STEP)}
+      />
       <IconButton icon="fit" label="Fit the whole board" onClick={() => viewport.fit()} />
       {onLineUp && <IconButton icon="columns" label="Line up the columns" onClick={onLineUp} />}
       <IconButton icon="undo" label="Undo" disabled={!canUndo} onClick={() => store.undo()} />

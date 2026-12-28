@@ -1,9 +1,10 @@
 const MIN_ZOOM = 0.1;
 const MAX_ZOOM = 3;
-/** Below this, a first look at a wide board would be too small to read. */
-const MIN_OPENING_ZOOM = 0.7;
-/** Room around the board, leaving space for the floating toolbars. */
-const MARGIN = { x: 40, top: 84, bottom: 76 };
+/** Must match the phone layout in styles.css. */
+const PHONE_LAYOUT = '(max-width: 700px)';
+/** Below its opening zoom, a first look at a wide board would be too small to read. */
+const COMPUTER_VIEW = { margin: { x: 40, top: 84, bottom: 76 }, minOpeningZoom: 0.7 };
+const PHONE_VIEW = { margin: { x: 14, top: 64, bottom: 128 }, minOpeningZoom: 1 };
 
 export interface Point {
   x: number;
@@ -26,7 +27,9 @@ interface ViewportState extends Point {
  * rendering, which keeps panning smooth however many tiles there are.
  */
 export class Viewport {
-  #state: ViewportState = { x: MARGIN.x, y: MARGIN.top, zoom: 1 };
+  #state: ViewportState = { x: 0, y: 0, zoom: 1 };
+  /** True while a tile or column is being dragged, when fingers shouldn't pan. */
+  isHeld = false;
   #board: HTMLElement | null = null;
   #hasOpened = false;
   readonly #listeners = new Set<() => void>();
@@ -44,11 +47,12 @@ export class Viewport {
     if (!this.#hasOpened) {
       this.#hasOpened = true;
       this.#set(this.#state);
+      const { margin, minOpeningZoom } = currentView();
       const content = this.#measureContent();
-      const zoom = Math.max(MIN_OPENING_ZOOM, this.#fittingZoom(content));
+      const zoom = Math.max(minOpeningZoom, this.#fittingZoom(content));
       this.#state = {
-        x: MARGIN.x - content.x * zoom,
-        y: MARGIN.top - content.y * zoom,
+        x: margin.x - content.x * zoom,
+        y: margin.top - content.y * zoom,
         zoom,
       };
     }
@@ -73,12 +77,13 @@ export class Viewport {
   }
 
   fit(): void {
+    const { margin } = currentView();
     const content = this.#measureContent();
     const zoom = this.#fittingZoom(content);
     const spareWidth = this.#screenSize().width - content.width * zoom;
     this.#set({
       x: spareWidth / 2 - content.x * zoom,
-      y: MARGIN.top - content.y * zoom,
+      y: margin.top - content.y * zoom,
       zoom,
     });
   }
@@ -91,21 +96,23 @@ export class Viewport {
 
   /** Pans just enough to bring an element into view. */
   reveal(element: Element): void {
+    const { margin } = currentView();
     const box = element.getBoundingClientRect();
     const screen = this.#screenSize();
     const shift = (start: number, end: number, min: number, max: number) =>
       start < min ? min - start : end > max ? Math.max(max - end, min - start) : 0;
     this.panBy(
-      shift(box.left, box.right, MARGIN.x, screen.width - MARGIN.x),
-      shift(box.top, box.bottom, MARGIN.top, screen.height - MARGIN.bottom),
+      shift(box.left, box.right, margin.x, screen.width - margin.x),
+      shift(box.top, box.bottom, margin.top, screen.height - margin.bottom),
     );
   }
 
   #fittingZoom(content: Size): number {
+    const { margin } = currentView();
     const screen = this.#screenSize();
     const zoom = Math.min(
-      (screen.width - 2 * MARGIN.x) / content.width,
-      (screen.height - MARGIN.top - MARGIN.bottom) / content.height,
+      (screen.width - 2 * margin.x) / content.width,
+      (screen.height - margin.top - margin.bottom) / content.height,
     );
     return Math.min(1, Math.max(MIN_ZOOM, zoom));
   }
@@ -140,4 +147,9 @@ export class Viewport {
     this.#board!.style.transform = `translate(${x}px, ${y}px) scale(${zoom})`;
     for (const listener of this.#listeners) listener();
   }
+}
+
+/** The room to leave for the toolbars, which differs between phones and computers. */
+function currentView() {
+  return matchMedia(PHONE_LAYOUT).matches ? PHONE_VIEW : COMPUTER_VIEW;
 }

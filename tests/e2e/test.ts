@@ -1,4 +1,11 @@
-import { test as base, expect, type Browser, type Locator, type Page } from '@playwright/test';
+import {
+  test as base,
+  expect,
+  type Browser,
+  type BrowserContextOptions,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import {
   createDataFolder,
   EMAILS,
@@ -42,8 +49,13 @@ export const test = base.extend<Fixtures, { server: PlannerServer }>({
 
 export { expect };
 
-async function openPlanner(browser: Browser, url: string, email: string): Promise<Page> {
-  const context = await browser.newContext({ baseURL: url });
+export async function openPlanner(
+  browser: Browser,
+  url: string,
+  email: string,
+  options: BrowserContextOptions = {},
+): Promise<Page> {
+  const context = await browser.newContext({ baseURL: url, ...options });
   const page = await context.newPage();
   await page.goto('/2027/months');
   await page.getByLabel('Email').fill(email);

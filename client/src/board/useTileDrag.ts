@@ -5,12 +5,13 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { ignoreNextClick } from '../canvas/ignoreNextClick.ts';
 import type { Point, Viewport } from '../canvas/viewport.ts';
+import { waitForDrag } from '../canvas/waitForDrag.ts';
 
-/** Moving less than this counts as a click. */
-const DRAG_THRESHOLD = 5;
 /** Holding a tile this close to the edge of the screen pans the board. */
-const EDGE_SIZE = 70;
+const MAX_EDGE_SIZE = 70;
+const EDGE_SHARE = 0.12;
 const EDGE_PAN_SPEED = 16;
 const SNAP_MS = 160;
 
@@ -24,7 +25,7 @@ export interface TileDrag extends DropTarget {
   tileId: string;
 }
 
-/** Drags tiles and goals with the mouse. Calls onDrop when one is released over the board. */
+/** Drags tiles and goals with a mouse, or with a finger after holding it still. Calls onDrop when one is released over the board. */
 export function useTileDrag(
   viewport: Viewport,
   onDrop: (tileId: string, target: DropTarget) => void,
@@ -70,8 +71,16 @@ export function useTileDrag(
         frame = requestAnimationFrame(panNearEdges);
       }
 
+      function pickUp() {
+        viewport.isHeld = true;
+        ghost = createGhost(element, viewport.getZoom());
+        frame = requestAnimationFrame(panNearEdges);
+        update();
+      }
+
       function stop() {
         listeners.abort();
+        viewport.isHeld = false;
         cancelAnimationFrame(frame);
         ghost?.remove();
         stopRef.current = undefined;
@@ -79,16 +88,13 @@ export function useTileDrag(
       }
 
       function move(moveEvent: PointerEvent) {
+        if (moveEvent.pointerId !== event.pointerId) return;
         pointer = { x: moveEvent.clientX, y: moveEvent.clientY };
-        if (!ghost) {
-          if (Math.hypot(pointer.x - start.x, pointer.y - start.y) < DRAG_THRESHOLD) return;
-          ghost = createGhost(element, viewport.getZoom());
-          frame = requestAnimationFrame(panNearEdges);
-        }
-        update();
+        if (ghost) update();
       }
 
-      function release() {
+      function release(upEvent: PointerEvent) {
+        if (upEvent.pointerId !== event.pointerId) return;
         const releasedFrom = ghost?.getBoundingClientRect();
         const landing = target;
         stop();
@@ -102,6 +108,7 @@ export function useTileDrag(
         if (keyEvent.key === 'Escape') stop();
       }
 
+      waitForDrag(event.nativeEvent, signal, { onStart: pickUp, onGiveUp: stop });
       window.addEventListener('pointermove', move, { signal });
       window.addEventListener('pointerup', release, { signal });
       window.addEventListener('pointercancel', stop, { signal });
@@ -143,9 +150,10 @@ function findDropTarget(pointer: Point, tileId: string): DropTarget | null {
 }
 
 function edgePan(position: number, size: number): number {
-  if (position < EDGE_SIZE) return EDGE_PAN_SPEED * Math.min(1, 1 - position / EDGE_SIZE);
+  const edge = Math.min(MAX_EDGE_SIZE, size * EDGE_SHARE);
   const fromEnd = size - position;
-  if (fromEnd < EDGE_SIZE) return -EDGE_PAN_SPEED * Math.min(1, 1 - fromEnd / EDGE_SIZE);
+  if (position < edge) return EDGE_PAN_SPEED * Math.min(1, 1 - position / edge);
+  if (fromEnd < edge) return -EDGE_PAN_SPEED * Math.min(1, 1 - fromEnd / edge);
   return 0;
 }
 
@@ -164,13 +172,6 @@ function createGhost(tile: HTMLElement, zoom: number): HTMLElement {
   });
   document.body.append(ghost);
   return ghost;
-}
-
-/** Releasing the mouse also clicks the tile, which would open its details. */
-function ignoreNextClick(): void {
-  const ignore = (event: Event) => event.stopPropagation();
-  window.addEventListener('click', ignore, { capture: true, once: true });
-  setTimeout(() => window.removeEventListener('click', ignore, { capture: true }));
 }
 
 function snapIntoPlace(tileId: string, from: DOMRect, zoom: number): void {

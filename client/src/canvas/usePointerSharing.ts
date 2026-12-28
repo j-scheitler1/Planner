@@ -40,12 +40,21 @@ export function usePointerSharing(
       presence.shareCursor(null);
     };
 
+    // A lifted finger isn't pointing at anything, unlike a mouse that rests.
+    const lift = ({ pointerType }: PointerEvent) => {
+      if (pointerType === 'touch') leave();
+    };
+
     window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', lift);
+    window.addEventListener('pointercancel', lift);
     document.documentElement.addEventListener('pointerleave', leave);
     // Panning and zooming put a still pointer over a different part of the board.
     const stopWatchingView = viewport.subscribe(share);
     return () => {
       window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', lift);
+      window.removeEventListener('pointercancel', lift);
       document.documentElement.removeEventListener('pointerleave', leave);
       stopWatchingView();
       presence.shareCursor(null);
