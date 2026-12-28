@@ -1,0 +1,159 @@
+/** The planner's data model, shared by the server and the browser. */
+
+export const FIRST_YEAR = 2027;
+
+export const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+] as const;
+
+export const STATUSES = [
+  { id: 'ideas', name: 'Ideas' },
+  { id: 'lets-do-it', name: 'Let’s do it' },
+  { id: 'in-planning', name: 'In planning' },
+  { id: 'in-progress', name: 'In progress' },
+  { id: 'completed', name: 'Completed' },
+  { id: 'dropped', name: 'Dropped' },
+  { id: 'would-do-again', name: 'Would do again' },
+] as const;
+
+export type Status = (typeof STATUSES)[number]['id'];
+
+export const PEOPLE = [
+  { id: 'josh', name: 'Josh' },
+  { id: 'amelia', name: 'Amelia' },
+] as const;
+
+export type Person = (typeof PEOPLE)[number]['id'];
+
+const FINISHED_STATUSES: readonly Status[] = ['completed', 'dropped', 'would-do-again'];
+
+export const STARTING_ACTIVITY_TYPES = [
+  'Travel',
+  'Date nights',
+  'Outdoors',
+  'Food',
+  'Home projects',
+  'Friends and family',
+] as const;
+
+interface BaseRecord {
+  id: string;
+  year: number;
+  /** Increases with every saved change, so a stale copy never replaces a newer one. */
+  version: number;
+  /** Deleting is a reversible edit: records are kept so that undo can restore them. */
+  deleted: boolean;
+}
+
+export interface Tile extends BaseRecord {
+  title: string;
+  notes: string;
+  /** 1 to 12, or null for Someday. */
+  month: number | null;
+  status: Status;
+  /** May point to a deleted type; such a tile counts as having no type. */
+  activityTypeId: string | null;
+  /** Whose tile it is, or null when nobody is chosen. */
+  person: Person | null;
+  links: string[];
+  photoId: string | null;
+  costCents: number | null;
+  /** Roughly how long it takes. A day counts as 24 hours. */
+  durationMinutes: number | null;
+  monthPosition: number;
+  statusPosition: number;
+  activityPosition: number;
+}
+
+export interface ActivityType extends BaseRecord {
+  name: string;
+  position: number;
+}
+
+/** A column on the Goals page. */
+export interface GoalColumn extends BaseRecord {
+  name: string;
+  position: number;
+}
+
+export interface Goal extends BaseRecord {
+  /** May point to a deleted column; such a goal counts as having no column. */
+  columnId: string | null;
+  title: string;
+  notes: string;
+  target: number | null;
+  progress: number;
+  /** Only meaningful for goals without a target. */
+  done: boolean;
+  position: number;
+}
+
+export const PAGE_NAMES = ['months', 'status', 'activities', 'goals'] as const;
+
+export type PageName = (typeof PAGE_NAMES)[number];
+
+/** How far a column was dragged from its usual spot. Columns that never moved have none. */
+export interface ColumnPlace extends BaseRecord {
+  page: PageName;
+  columnKey: string;
+  x: number;
+  y: number;
+}
+
+export interface Collections {
+  tiles: Tile;
+  activityTypes: ActivityType;
+  goalColumns: GoalColumn;
+  goals: Goal;
+  columnPlaces: ColumnPlace;
+}
+
+export type CollectionName = keyof Collections;
+export type PlannerRecord = Collections[CollectionName];
+export type NewRecord<C extends CollectionName> = Omit<Collections[C], 'version'>;
+export type Changes<C extends CollectionName> = Partial<
+  Omit<Collections[C], 'id' | 'year' | 'version'>
+>;
+
+/** Records come after the ones they point to. */
+export const COLLECTION_NAMES: readonly CollectionName[] = [
+  'activityTypes',
+  'tiles',
+  'goalColumns',
+  'goals',
+  'columnPlaces',
+];
+
+export interface PlannerSnapshot {
+  years: number[];
+  tiles: Tile[];
+  activityTypes: ActivityType[];
+  goalColumns: GoalColumn[];
+  goals: Goal[];
+  columnPlaces: ColumnPlace[];
+}
+
+/** What a signed-in screen loads. */
+export interface PlannerResponse extends PlannerSnapshot {
+  /** Who is signed in. */
+  me: Person;
+}
+
+/** What the server tells open screens about. */
+export type PlannerEvent =
+  { type: 'record'; collection: CollectionName; record: PlannerRecord } | { type: 'yearStarted' };
+
+export function isUnfinished(tile: Tile): boolean {
+  return !FINISHED_STATUSES.includes(tile.status);
+}

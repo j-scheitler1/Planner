@@ -1,0 +1,58 @@
+import { useEffect, useSyncExternalStore } from 'react';
+import { api } from './data/api.ts';
+import { startLiveUpdates } from './data/liveUpdates.ts';
+import type { PlannerStore } from './data/plannerStore.ts';
+import { Planner } from './Planner.tsx';
+import { SignIn } from './SignIn.tsx';
+
+const LOAD_RETRY_MS = 3_000;
+
+export function App({ store }: { store: PlannerStore }) {
+  const view = useSyncExternalStore(store.subscribe, store.getView);
+  const { isLoaded, isSignedOut, loadProblem } = view;
+  const isReady = isLoaded && !isSignedOut;
+
+  useEffect(() => {
+    void store.refresh();
+  }, [store]);
+
+  useEffect(() => {
+    if (isLoaded || isSignedOut || !loadProblem) return;
+    const timer = setInterval(() => void store.refresh(), LOAD_RETRY_MS);
+    return () => clearInterval(timer);
+  }, [store, isLoaded, isSignedOut, loadProblem]);
+
+  useEffect(() => {
+    if (!isReady) return;
+    return startLiveUpdates({
+      onConnect: () => void store.refresh(),
+      onEvent: (event) => store.handleEvent(event),
+      // Finds out whether the session ended or the network did.
+      onDisconnect: () => void store.refresh(),
+    });
+  }, [store, isReady]);
+
+  useEffect(() => {
+    const warnIfUnsaved = (event: BeforeUnloadEvent) => {
+      if (store.hasUnsavedChanges) event.preventDefault();
+    };
+    window.addEventListener('beforeunload', warnIfUnsaved);
+    return () => window.removeEventListener('beforeunload', warnIfUnsaved);
+  }, [store]);
+
+  if (isSignedOut) return <SignIn onSignedIn={() => store.refresh()} />;
+  if (!isLoaded) {
+    return (
+      <p className="loading" role="status">
+        {loadProblem ? `${loadProblem} Trying again…` : 'Opening the planner…'}
+      </p>
+    );
+  }
+
+  const signOut = async () => {
+    // If this fails, the refresh shows the connection problem.
+    await api.signOut().catch(() => undefined);
+    await store.refresh();
+  };
+  return <Planner store={store} view={view} onSignOut={() => void signOut()} />;
+}

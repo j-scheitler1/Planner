@@ -1,0 +1,6 @@
+dist
+.wrangler
+package-lock.json
+test-results
+playwright-report
+*.md

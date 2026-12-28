@@ -1,0 +1,25 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "year-planner",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
+  "durable_objects": {
+    "bindings": [{ "name": "PLANNER", "class_name": "PlannerObject" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["PlannerObject"] }],
+  "r2_buckets": [
+    { "binding": "PHOTOS", "bucket_name": "year-planner-photos" },
+    { "binding": "BACKUPS", "bucket_name": "year-planner-backups" },
+  ],
+  // Every day at 09:00 UTC, which is overnight in the United States.
+  "triggers": { "crons": ["0 9 * * *"] },
+  // Only the two people use the site, so keep preview copies of it switched off.
+  "preview_urls": false,
+  "observability": { "enabled": true },
+}
