@@ -1,5 +1,6 @@
-import { useEffect, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { api } from './data/api.ts';
+import { CursorSharing } from './data/cursorSharing.ts';
 import { startLiveUpdates } from './data/liveUpdates.ts';
 import type { PlannerStore } from './data/plannerStore.ts';
 import { Planner } from './Planner.tsx';
@@ -9,6 +10,7 @@ const LOAD_RETRY_MS = 3_000;
 
 export function App({ store }: { store: PlannerStore }) {
   const view = useSyncExternalStore(store.subscribe, store.getView);
+  const [cursors] = useState(() => new CursorSharing());
   const { isLoaded, isSignedOut, loadProblem } = view;
   const isReady = isLoaded && !isSignedOut;
 
@@ -24,13 +26,24 @@ export function App({ store }: { store: PlannerStore }) {
 
   useEffect(() => {
     if (!isReady) return;
-    return startLiveUpdates({
+    const connection = startLiveUpdates({
       onConnect: () => void store.refresh(),
-      onEvent: (event) => store.handleEvent(event),
+      onMessage: (message) => {
+        if (message.type === 'cursor') cursors.receive(message);
+        else store.handleEvent(message);
+      },
       // Finds out whether the session ended or the network did.
-      onDisconnect: () => void store.refresh(),
+      onDisconnect: () => {
+        cursors.clear();
+        void store.refresh();
+      },
     });
-  }, [store, isReady]);
+    cursors.connect(connection.send);
+    return () => {
+      cursors.clear();
+      connection.stop();
+    };
+  }, [store, cursors, isReady]);
 
   useEffect(() => {
     const warnIfUnsaved = (event: BeforeUnloadEvent) => {
@@ -54,5 +67,5 @@ export function App({ store }: { store: PlannerStore }) {
     await api.signOut().catch(() => undefined);
     await store.refresh();
   };
-  return <Planner store={store} view={view} onSignOut={() => void signOut()} />;
+  return <Planner store={store} cursors={cursors} view={view} onSignOut={() => void signOut()} />;
 }

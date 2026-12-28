@@ -22,7 +22,7 @@ const MAX_BODY_BYTES = 10 * 1024 * 1024;
 interface ApiOptions {
   db: Database;
   env: Environment;
-  openChangeFeed(sessionHash: string): Response;
+  openChangeFeed(session: Session): Response;
   closeChangeFeeds(sessionHash: string): void;
   publish(event: PlannerEvent): void;
 }
@@ -82,7 +82,7 @@ export function createApi({ db, env, openChangeFeed, closeChangeFeeds, publish }
     if (context.req.header('Upgrade') !== 'websocket') {
       throw new RequestError(426, 'This address only accepts WebSocket connections.');
     }
-    return openChangeFeed(context.var.session.hash);
+    return openChangeFeed(context.var.session);
   });
 
   api.post('/years', async (context) => {

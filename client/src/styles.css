@@ -195,6 +195,32 @@ button:disabled {
   transform-origin: 0 0;
 }
 
+/* Stays the same size at every zoom, and glides between the positions it receives. */
+.partner-cursor {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  transform-origin: 0 0;
+  transition: translate 90ms linear;
+  pointer-events: none;
+}
+
+.partner-cursor svg {
+  display: block;
+  width: 22px;
+  height: 22px;
+  fill: var(--person);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+
+.partner-cursor .person-tag {
+  position: absolute;
+  top: 18px;
+  left: 16px;
+}
+
 /* Boards */
 
 .board {

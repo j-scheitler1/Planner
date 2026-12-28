@@ -1,9 +1,11 @@
 import { DurableObject } from 'cloudflare:workers';
-import type { PlannerEvent } from '../shared/planner.ts';
+import type { CursorEvent, LiveMessage, Person, PlannerEvent } from '../shared/planner.ts';
 import { createApi } from './api.ts';
 import { restoreBackup, saveBackup } from './backup.ts';
 import { prepareDatabase } from './database.ts';
+import { readCursorPosition } from './cursors.ts';
 import type { Environment } from './environment.ts';
+import type { Session } from './sessions.ts';
 
 /** Holds the planner's data and the connections to every open screen. */
 export class PlannerObject extends DurableObject<Environment> {
@@ -18,7 +20,7 @@ export class PlannerObject extends DurableObject<Environment> {
     this.#api = createApi({
       db: state.storage,
       env,
-      openChangeFeed: (sessionHash) => this.#openChangeFeed(sessionHash),
+      openChangeFeed: (session) => this.#openChangeFeed(session),
       closeChangeFeeds: (sessionHash) => this.#closeChangeFeeds(sessionHash),
       publish: (event) => this.#publish(event),
     });
@@ -32,9 +34,28 @@ export class PlannerObject extends DurableObject<Environment> {
     return saveBackup(this.ctx.storage, this.env.BACKUPS, new Date());
   }
 
-  #openChangeFeed(sessionHash: string): Response {
+  /** Passes a pointer movement on to the other person. Nothing is stored. */
+  override webSocketMessage(socket: WebSocket, message: string | ArrayBuffer): void {
+    const position = readCursorPosition(message);
+    if (position !== undefined) this.#shareCursor(socket, position);
+  }
+
+  override webSocketClose(socket: WebSocket): void {
+    this.#shareCursor(socket, null);
+  }
+
+  #shareCursor(from: WebSocket, position: CursorEvent['position']): void {
+    const person = personOf(from);
+    const event: CursorEvent = { type: 'cursor', person, position };
+    const others = this.ctx.getWebSockets().filter((socket) => personOf(socket) !== person);
+    sendToAll(others, event);
+  }
+
+  #openChangeFeed({ hash, person }: Session): Response {
     const { 0: browserSide, 1: serverSide } = new WebSocketPair();
-    this.ctx.acceptWebSocket(serverSide, [sessionHash]);
+    this.ctx.acceptWebSocket(serverSide, [hash]);
+    // Kept with the connection, because this object may sleep and forget everything else.
+    serverSide.serializeAttachment(person);
     return new Response(null, { status: 101, webSocket: browserSide });
   }
 
@@ -43,13 +64,21 @@ export class PlannerObject extends DurableObject<Environment> {
   }
 
   #publish(event: PlannerEvent): void {
-    const message = JSON.stringify(event);
-    for (const socket of this.ctx.getWebSockets()) {
-      try {
-        socket.send(message);
-      } catch {
-        // The screen went away. It fetches everything again when it reconnects.
-      }
+    sendToAll(this.ctx.getWebSockets(), event);
+  }
+}
+
+function personOf(socket: WebSocket): Person {
+  return socket.deserializeAttachment() as Person;
+}
+
+function sendToAll(sockets: WebSocket[], message: LiveMessage): void {
+  const text = JSON.stringify(message);
+  for (const socket of sockets) {
+    try {
+      socket.send(text);
+    } catch {
+      // The screen went away. It fetches everything again when it reconnects.
     }
   }
 }

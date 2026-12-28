@@ -1,4 +1,4 @@
-import type { PlannerEvent } from '../../../shared/planner.ts';
+import type { LiveMessage } from '../../../shared/planner.ts';
 
 const PING_INTERVAL_MS = 15_000;
 const RECONNECT_DELAY_MS = 2_000;
@@ -6,13 +6,19 @@ const RECONNECT_DELAY_MS = 2_000;
 interface LiveUpdateHandlers {
   /** Runs on every connection, because changes may have been missed while disconnected. */
   onConnect(): void;
-  onEvent(event: PlannerEvent): void;
+  onMessage(message: LiveMessage): void;
   /** The connection was lost or refused. It is retried automatically. */
   onDisconnect(): void;
 }
 
-/** Keeps a connection open for the other person's changes. Returns a stop function. */
-export function startLiveUpdates(handlers: LiveUpdateHandlers): () => void {
+interface LiveConnection {
+  /** Does nothing while disconnected. */
+  send(message: unknown): void;
+  stop(): void;
+}
+
+/** Keeps a connection open for the other person's changes and pointer. */
+export function startLiveUpdates(handlers: LiveUpdateHandlers): LiveConnection {
   let socket: WebSocket;
   let isStopped = false;
   let isAnswered = true;
@@ -26,7 +32,7 @@ export function startLiveUpdates(handlers: LiveUpdateHandlers): () => void {
     current.onopen = handlers.onConnect;
     current.onmessage = ({ data }: MessageEvent<string>) => {
       isAnswered = true;
-      if (data !== 'pong') handlers.onEvent(JSON.parse(data) as PlannerEvent);
+      if (data !== 'pong') handlers.onMessage(JSON.parse(data) as LiveMessage);
     };
     current.onclose = () => handleLoss(current);
   }
@@ -55,11 +61,16 @@ export function startLiveUpdates(handlers: LiveUpdateHandlers): () => void {
   const pingTimer = setInterval(checkConnection, PING_INTERVAL_MS);
   window.addEventListener('online', connect);
 
-  return () => {
-    isStopped = true;
-    clearTimeout(reconnectTimer);
-    clearInterval(pingTimer);
-    window.removeEventListener('online', connect);
-    socket.close();
+  return {
+    send: (message) => {
+      if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+    },
+    stop: () => {
+      isStopped = true;
+      clearTimeout(reconnectTimer);
+      clearInterval(pingTimer);
+      window.removeEventListener('online', connect);
+      socket.close();
+    },
   };
 }

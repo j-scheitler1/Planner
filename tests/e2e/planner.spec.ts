@@ -1,4 +1,4 @@
-import type { Locator } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { addTile, column, expect, fitBoard, goTo, test, tileIn, waitUntilSaved } from './test.ts';
 
 /** The limit in requirement Q4. */
@@ -333,4 +333,33 @@ test('dragging the blank canvas still moves the whole board', async ({ planner }
   const after = (await board.boundingBox())!;
   expect(Math.round(after.x - before.x)).toBe(-60);
   expect(Math.round(after.y - before.y)).toBe(-30);
+});
+
+test('each person sees where the other is pointing', async ({ planner, otherPlanner }) => {
+  const josh = otherPlanner.locator('.partner-cursor');
+  await planner.mouse.move(500, 400);
+  await expect(josh).toHaveText('Josh');
+  // Zoomed differently, the pointer must still mark the same spot of the same column.
+  await fitBoard(otherPlanner);
+  await planner.mouse.move(520, 420);
+  const shareOfColumn = async (page: Page, x: number) => {
+    const box = (await column(page, 'February').boundingBox())!;
+    return (x - box.x) / box.width;
+  };
+  const expected = await shareOfColumn(planner, 520);
+  await expect
+    .poll(async () => shareOfColumn(otherPlanner, (await josh.boundingBox())!.x))
+    .toBeCloseTo(expected, 1);
+
+  await otherPlanner.mouse.move(300, 300);
+  await expect(planner.locator('.partner-cursor')).toHaveText('Amelia');
+
+  await goTo(planner, 'Status');
+  await planner.mouse.move(530, 430);
+  await expect(josh).toHaveCount(0);
+  await goTo(otherPlanner, 'Status');
+  await planner.mouse.move(540, 440);
+  await expect(josh).toBeVisible();
+  await planner.context().close();
+  await expect(josh).toHaveCount(0);
 });

@@ -157,3 +157,20 @@ export type PlannerEvent =
 export function isUnfinished(tile: Tile): boolean {
   return !FINISHED_STATUSES.includes(tile.status);
 }
+
+/** Where someone is pointing, in board coordinates so that it fits any zoom and window size. */
+export interface CursorPosition {
+  year: number;
+  page: PageName;
+  x: number;
+  y: number;
+}
+
+/** The other person's pointer moved, or left the board when the position is null. */
+export interface CursorEvent {
+  type: 'cursor';
+  person: Person;
+  position: CursorPosition | null;
+}
+
+export type LiveMessage = PlannerEvent | CursorEvent;

@@ -5,6 +5,9 @@ import type { BoardName } from './board/boards.ts';
 import { createColumnPlaces } from './board/columnPlaces.ts';
 import { Canvas } from './canvas/Canvas.tsx';
 import { Viewport } from './canvas/viewport.ts';
+import { PartnerCursor } from './canvas/PartnerCursor.tsx';
+import { useShareCursor } from './canvas/useShareCursor.ts';
+import type { CursorSharing } from './data/cursorSharing.ts';
 import type { HistoryEntry } from './data/history.ts';
 import type { PlannerStore, PlannerView } from './data/plannerStore.ts';
 import { NewYearDialog } from './details/NewYearDialog.tsx';
@@ -17,13 +20,14 @@ import { AccountToolbar, MainToolbar, ViewToolbar } from './Toolbars.tsx';
 
 interface PlannerProps {
   store: PlannerStore;
+  cursors: CursorSharing;
   view: PlannerView;
   onSignOut(): void;
 }
 
 type OpenDialog = { kind: 'tile' | 'goal'; id: string } | { kind: 'newYear' } | null;
 
-export function Planner({ store, view, onSignOut }: PlannerProps) {
+export function Planner({ store, cursors, view, onSignOut }: PlannerProps) {
   const { route, goTo } = useRoute();
   const [dialog, setDialog] = useState<OpenDialog>(null);
   const [notice, setNotice] = useState<BoardNotice | null>(null);
@@ -32,6 +36,7 @@ export function Planner({ store, view, onSignOut }: PlannerProps) {
   const year = view.years.find((known) => known === route.year) ?? latestYear;
   const viewport = useViewport(year, page);
   useUndoKeys(store);
+  useShareCursor(cursors, viewport, year, page);
 
   const tiles = useMemo(() => view.tiles.filter((tile) => tile.year === year), [view.tiles, year]);
   const types = useMemo(
@@ -79,6 +84,7 @@ export function Planner({ store, view, onSignOut }: PlannerProps) {
             onNotify={showNotice}
           />
         )}
+        <PartnerCursor cursors={cursors} viewport={viewport} year={year} page={page} />
       </Canvas>
 
       <MainToolbar
